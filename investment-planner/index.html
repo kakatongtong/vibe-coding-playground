@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Investment Planner</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --band: #cce3fd;
+    --good: #006c10;
+    --warn-ink: #8a5a00;
+    --critical: #dc3c3d;
+    --accent: #257de0;
+    --input-bg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --band: #1b3a5e;
+      --good: #53c556;
+      --warn-ink: #fbb315;
+      --critical: #eb6263;
+      --accent: #338ced;
+      --input-bg: #222222;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header { padding: 24px 24px 8px; max-width: 1200px; margin: 0 auto; }
+  header h1 { margin: 0 0 4px; font-size: 24px; }
+  header p { margin: 0; color: var(--text-secondary); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 8px 24px 48px; display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; grid-column: span 12; min-width: 0; }
+  .half { grid-column: span 6; }
+  @media (max-width: 900px) { .half { grid-column: span 12; } }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  h2 .step { color: var(--text-secondary); font-weight: 500; margin-right: 6px; }
+  .sub { color: var(--text-secondary); margin: 0 0 12px; font-size: 13px; }
+  label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px; }
+  input, select { font: inherit; color: var(--text-primary); background: var(--input-bg); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 8px; width: 100%; }
+  input[type=checkbox] { width: auto; }
+  .grid-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; }
+  button { font: inherit; border: 1px solid var(--axis); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.link { border: none; background: none; color: var(--accent); padding: 2px 4px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  th { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  td input, td select { padding: 3px 6px; }
+  .q { margin-bottom: 10px; }
+  .q > div { font-weight: 500; margin-bottom: 4px; }
+  .q select { max-width: 420px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 8px 0 12px; }
+  .stat { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .stat .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 12px; color: var(--text-secondary); }
+  .ok { color: var(--good); font-weight: 600; }
+  .warn { color: var(--warn-ink); font-weight: 600; }
+  .bad { color: var(--critical); font-weight: 600; }
+  .chart { position: relative; width: 100%; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart text { fill: var(--text-secondary); font-size: 11px; }
+  .chart text.ink { fill: var(--text-primary); }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 12px; white-space: nowrap; display: none; z-index: 5; }
+  .tooltip .row { display: flex; align-items: center; gap: 6px; }
+  .tooltip .key { width: 12px; height: 2px; display: inline-block; }
+  .tooltip strong { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin: 4px 0 8px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  .legend span.line::before { height: 2px; vertical-align: 3px; }
+  .note { font-size: 12px; color: var(--text-secondary); }
+  .plan h3 { font-size: 14px; margin: 16px 0 4px; }
+  .plan ul { margin: 4px 0; padding-left: 20px; }
+  .disclaimer { grid-column: span 12; font-size: 12px; color: var(--text-secondary); }
+  details summary { cursor: pointer; color: var(--accent); font-size: 13px; margin-top: 8px; }
+  .hide { display: none; }
+  @media print {
+    body { background: #fff; }
+    .toolbar, button, .no-print { display: none !important; }
+    .card { break-inside: avoid; border-color: #ddd; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Personal Investment Planner</h1>
+  <p>Build a plan for your own portfolio: profile → holdings → target allocation → rebalancing → projections → written plan. Everything stays in this browser (saved locally); nothing is uploaded.</p>
+  <div class="toolbar">
+    <button id="btnExport">Export plan (JSON)</button>
+    <button id="btnImport">Import</button>
+    <input id="fileImport" type="file" accept="application/json" class="hide">
+    <button id="btnPrint">Print / save PDF</button>
+    <button id="btnReset">Reset to example</button>
+    <button id="btnClear">Clear holdings</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Profile -->
+  <section class="card half">
+    <h2><span class="step">1</span>Your profile</h2>
+    <p class="sub">The basics that drive time horizon and contributions.</p>
+    <div class="grid-form">
+      <div><label for="age">Current age</label><input id="age" type="number" min="16" max="100" data-bind="profile.age"></div>
+      <div><label for="retireAge">Target retirement age</label><input id="retireAge" type="number" min="30" max="100" data-bind="profile.retireAge"></div>
+      <div><label for="monthly">Monthly contribution</label><input id="monthly" type="number" min="0" step="50" data-bind="profile.monthly"></div>
+      <div><label for="contribGrowth">Contribution growth / yr (%)</label><input id="contribGrowth" type="number" step="0.5" data-bind="profile.contribGrowth"></div>
+      <div><label for="inflation">Inflation assumption (%)</label><input id="inflation" type="number" step="0.1" data-bind="profile.inflation"></div>
+      <div><label for="currency">Currency</label>
+        <select id="currency" data-bind="profile.currency">
+          <option>USD</option><option>EUR</option><option>GBP</option><option>CAD</option><option>AUD</option>
+          <option>SGD</option><option>HKD</option><option>TWD</option><option>JPY</option><option>KRW</option><option>CNY</option><option>INR</option>
+        </select></div>
+      <div><label for="emergency">Emergency fund (months of expenses)</label><input id="emergency" type="number" min="0" step="1" data-bind="profile.emergencyMonths"></div>
+      <div><label for="debt">High‑interest debt (&gt;8% APR)?</label>
+        <select id="debt" data-bind="profile.highDebt"><option value="no">No</option><option value="yes">Yes</option></select></div>
+    </div>
+  </section>
+
+  <!-- 2. Risk -->
+  <section class="card half">
+    <h2><span class="step">2</span>Risk profile</h2>
+    <p class="sub">Four quick questions to set how much volatility your plan should carry.</p>
+    <div id="riskQs"></div>
+    <div>Result: <span class="pill" id="riskResult"></span> <span class="note" id="riskEquity"></span></div>
+  </section>
+
+  <!-- 3. Holdings -->
+  <section class="card">
+    <h2><span class="step">3</span>Current holdings</h2>
+    <p class="sub">List each position and tag it with an asset class. Use market value. (Pre-filled with example data — replace with yours.)</p>
+    <table id="holdingsTable">
+      <thead><tr><th>Name</th><th>Ticker</th><th>Account</th><th>Asset class</th><th class="num">Market value</th><th class="num">% of total</th><th></th></tr></thead>
+      <tbody></tbody>
+      <tfoot><tr><th colspan="4">Total</th><th class="num" id="holdTotal"></th><th class="num">100%</th><th></th></tr></tfoot>
+    </table>
+    <div style="margin-top:8px"><button id="btnAddHolding">+ Add holding</button></div>
+  </section>
+
+  <!-- 4. Target allocation -->
+  <section class="card half">
+    <h2><span class="step">4</span>Target allocation</h2>
+    <p class="sub">Suggested from your risk profile and horizon. Override any row; targets must total 100%.</p>
+    <table id="targetTable">
+      <thead><tr><th>Asset class</th><th class="num">Exp. return %</th><th class="num">Volatility %</th><th class="num">Target %</th></tr></thead>
+      <tbody></tbody>
+      <tfoot><tr><th colspan="3">Total</th><th class="num" id="targetTotal"></th></tr></tfoot>
+    </table>
+    <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+      <button id="btnSuggest">Use suggested allocation</button>
+      <span class="note" id="targetMode"></span>
+    </div>
+    <p class="note">Return and volatility are long-run nominal assumptions — edit them to match your own view.</p>
+  </section>
+
+  <section class="card half">
+    <h2>Current vs target</h2>
+    <p class="sub" id="allocSub"></p>
+    <div class="legend"><span style="--c:var(--series-1)">Current</span><span style="--c:var(--series-2)">Target</span></div>
+    <div class="chart" id="allocChart"></div>
+  </section>
+
+  <!-- 5. Rebalancing -->
+  <section class="card">
+    <h2><span class="step">5</span>Rebalancing</h2>
+    <div style="display:flex; gap:16px; align-items:end; flex-wrap:wrap; margin-bottom:8px">
+      <div style="width:200px"><label for="band">Rebalance when drift exceeds (± pts)</label><input id="band" type="number" min="1" max="25" step="1" data-bind="driftBand"></div>
+      <div style="width:200px"><label for="contribMonths">Months of contributions to deploy</label><input id="contribMonths" type="number" min="1" max="24" step="1" data-bind="contribMonths"></div>
+    </div>
+    <p class="sub" id="rebalSummary"></p>
+    <table id="rebalTable">
+      <thead><tr><th>Asset class</th><th class="num">Current</th><th class="num">Current %</th><th class="num">Target %</th><th class="num">Drift</th><th>Status</th><th class="num">Full rebalance trade</th><th class="num">Put new money here</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="note">“Put new money here” directs upcoming contributions to underweight classes first — a tax-friendly way to rebalance without selling.</p>
+  </section>
+
+  <!-- 6. Goals & projection -->
+  <section class="card">
+    <h2><span class="step">6</span>Goals &amp; projection</h2>
+    <p class="sub">Goal amounts are in today’s money. Tick “Withdraw” for goals that take money out (e.g. a home down payment); leave unticked for milestones like retirement.</p>
+    <table id="goalsTable">
+      <thead><tr><th>Goal</th><th class="num">Amount (today’s money)</th><th class="num">Target year</th><th>Withdraw</th><th class="num">Chance of reaching</th><th class="num">Monthly needed for 75%</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div style="margin-top:8px"><button id="btnAddGoal">+ Add goal</button></div>
+
+    <div class="stats" id="projStats"></div>
+    <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap">
+      <label style="display:flex; gap:6px; align-items:center; margin:0; font-size:13px; color:var(--text-primary)"><input type="checkbox" id="realDollars" data-bind="realDollars"> Show in today’s money (inflation-adjusted)</label>
+      <button class="link" id="toggleProjTable">Show table</button>
+    </div>
+    <div class="legend"><span class="line" style="--c:var(--series-1)">Median outcome</span><span style="--c:var(--band)">10th–90th percentile range</span></div>
+    <div class="chart" id="projChart"></div>
+    <div id="projTableWrap" class="hide" style="max-height:320px; overflow:auto; margin-top:8px"></div>
+    <p class="note">Monte Carlo simulation, 1,000 paths of annual returns drawn from your allocation’s expected return and volatility (asset correlations simplified). Not a prediction — a range of plausible outcomes.</p>
+  </section>
+
+  <!-- 7. Written plan -->
+  <section class="card plan">
+    <h2><span class="step">7</span>Your investment plan</h2>
+    <p class="sub">A one-page Investment Policy Statement generated from the inputs above. Print it and review it once a year.</p>
+    <div id="planText"></div>
+  </section>
+
+  <p class="disclaimer">Educational tool only — not financial, tax or legal advice. Return and volatility figures are assumptions, not guarantees. Consider a licensed, fee-only adviser for decisions specific to your situation.</p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const STORE = 'personal-investment-planner-v1';
+  const YEAR = new Date().getFullYear();
+
+  const CLASSES = [
+    { id: 'us',    name: 'US stocks',            ret: 7.0, vol: 16, risky: true },
+    { id: 'intl',  name: 'International stocks', ret: 7.0, vol: 17, risky: true },
+    { id: 'bonds', name: 'Bonds',                ret: 4.5, vol: 6,  risky: false },
+    { id: 'cash',  name: 'Cash & equivalents',   ret: 3.0, vol: 1,  risky: false },
+    { id: 're',    name: 'Real estate (REITs)',  ret: 6.0, vol: 18, risky: true },
+    { id: 'other', name: 'Other / alternatives', ret: 5.0, vol: 20, risky: true },
+  ];
+  const CLS = Object.fromEntries(CLASSES.map(c => [c.id, c]));
+
+  const QUESTIONS = [
+    { q: 'When will you need most of this money?', a: ['Within 3 years', '3–7 years', '7–15 years', '15+ years'] },
+    { q: 'If your portfolio fell 25% in a year, you would…', a: ['Sell everything', 'Sell some to limit losses', 'Hold and wait', 'Buy more at lower prices'] },
+    { q: 'Your main objective is…', a: ['Preserve what I have', 'Steady income, some growth', 'Balanced growth', 'Maximum long-term growth'] },
+    { q: 'Your investing experience is…', a: ['None', 'Some (funds, savings plans)', 'Experienced (stocks, ETFs)', 'Very experienced'] },
+  ];
+  const LEVELS = [
+    { name: 'Conservative', equity: 30 },
+    { name: 'Moderately conservative', equity: 45 },
+    { name: 'Balanced', equity: 60 },
+    { name: 'Growth', equity: 75 },
+    { name: 'Aggressive', equity: 90 },
+  ];
+
+  const example = () => ({
+    profile: { age: 35, retireAge: 65, monthly: 1000, contribGrowth: 2, inflation: 2.5, currency: 'USD', emergencyMonths: 6, highDebt: 'no' },
+    riskAnswers: [3, 2, 2, 2],
+    holdings: [
+      { name: 'Total US Stock Market ETF', ticker: 'VTI',  account: 'Brokerage', cls: 'us',    value: 42000 },
+      { name: 'S&P 500 Index Fund',        ticker: 'VOO',  account: 'Retirement', cls: 'us',    value: 18000 },
+      { name: 'Total International ETF',   ticker: 'VXUS', account: 'Retirement', cls: 'intl',  value: 9000 },
+      { name: 'Total Bond Market ETF',     ticker: 'BND',  account: 'Retirement', cls: 'bonds', value: 11000 },
+      { name: 'High-yield savings',        ticker: '',     account: 'Bank',      cls: 'cash',  value: 8000 },
+      { name: 'Individual tech stocks',    ticker: '',     account: 'Brokerage', cls: 'us',    value: 7000 },
+    ],
+    targets: null, // null = use suggested
+    assumptions: Object.fromEntries(CLASSES.map(c => [c.id, { ret: c.ret, vol: c.vol }])),
+    goals: [
+      { name: 'Retirement', amount: 1000000, year: YEAR + 30, withdraw: false },
+      { name: 'Home down payment', amount: 60000, year: YEAR + 5, withdraw: true },
+    ],
+    driftBand: 5,
+    contribMonths: 3,
+    realDollars: true,
+  });
+
+  let state;
+  try { state = JSON.parse(localStorage.getItem(STORE)) || example(); } catch { state = example(); }
+  state = Object.assign(example(), state);
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {} };
+
+  // ---------- helpers ----------
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+  const money = (v, compact) => {
+    try {
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency: state.profile.currency || 'USD',
+        maximumFractionDigits: compact ? 1 : 0, notation: compact ? 'compact' : 'standard' }).format(v);
+    } catch { return Math.round(v).toLocaleString(); }
+  };
+  const pct = (v, d = 1) => `${v.toFixed(d)}%`;
+  const getPath = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
+  const setPath = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+
+  // ---------- calculations ----------
+  function riskLevel() {
+    const score = state.riskAnswers.reduce((a, b) => a + b + 1, 0); // 4..16
+    return score <= 6 ? 0 : score <= 8 ? 1 : score <= 11 ? 2 : score <= 13 ? 3 : 4;
+  }
+  function suggestedTargets() {
+    const lvl = riskLevel();
+    let eq = LEVELS[lvl].equity;
+    const near = nearestGoalYears();
+    if (near !== null && near < 3) eq = Math.min(eq, 20);
+    else if (near !== null && near < 5) eq = Math.min(eq, 40);
+    const cash = lvl === 0 ? 10 : 5;
+    const us = Math.round(eq * 0.7);
+    return { us, intl: eq - us, bonds: 100 - eq - cash, cash, re: 0, other: 0 };
+  }
+  function nearestGoalYears() {
+    // horizon for the bulk of the portfolio = retirement / largest non-withdraw goal
+    const yrs = Math.max(0, state.profile.retireAge - state.profile.age);
+    return state.goals.length ? Math.min(yrs || Infinity, ...state.goals.filter(g => !g.withdraw).map(g => g.year - YEAR)) : yrs;
+  }
+  const targets = () => state.targets || suggestedTargets();
+
+  function currentByClass() {
+    const out = Object.fromEntries(CLASSES.map(c => [c.id, 0]));
+    state.holdings.forEach(h => { out[h.cls] = (out[h.cls] || 0) + num(h.value); });
+    return out;
+  }
+  const totalValue = () => state.holdings.reduce((a, h) => a + num(h.value), 0);
+
+  function corr(a, b) {
+    if (a === b) return 1;
+    if (a === 'cash' || b === 'cash') return 0;
+    if (a === 'bonds' || b === 'bonds') return 0.1;
+    return 0.75;
+  }
+  function portfolioStats(w) {
+    let mu = 0, v = 0;
+    CLASSES.forEach(a => {
+      const wa = (w[a.id] || 0) / 100; mu += wa * state.assumptions[a.id].ret / 100;
+      CLASSES.forEach(b => {
+        const wb = (w[b.id] || 0) / 100;
+        v += wa * wb * corr(a.id, b.id) * (state.assumptions[a.id].vol / 100) * (state.assumptions[b.id].vol / 100);
+      });
+    });
+    return { mu, sigma: Math.sqrt(Math.max(v, 0)) };
+  }
+
+  function rng(seed) { // mulberry32
+    return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function makeShocks(sims, years) {
+    const r = rng(12345), z = new Float64Array(sims * years);
+    for (let i = 0; i < z.length; i += 2) {
+      const u = Math.max(r(), 1e-12), v = r(), m = Math.sqrt(-2 * Math.log(u));
+      z[i] = m * Math.cos(2 * Math.PI * v); if (i + 1 < z.length) z[i + 1] = m * Math.sin(2 * Math.PI * v);
+    }
+    return z;
+  }
+
+  function horizonYears() {
+    const retire = state.profile.retireAge - state.profile.age;
+    const goalMax = Math.max(0, ...state.goals.map(g => g.year - YEAR));
+    return Math.max(5, Math.min(70, Math.max(retire, goalMax)));
+  }
+
+  // Simulate; returns percentiles per year and goal success rates.
+  function simulate(monthly, shocks, sims, years) {
+    const { mu, sigma } = portfolioStats(targets());
+    const s2 = Math.log(1 + (sigma * sigma) / ((1 + mu) * (1 + mu)));
+    const s = Math.sqrt(s2), m = Math.log(1 + mu) - s2 / 2;
+    const infl = state.profile.inflation / 100, g = state.profile.contribGrowth / 100;
+    const start = totalValue();
+    const paths = new Float64Array(sims * (years + 1));
+    const goalHits = state.goals.map(() => 0);
+    for (let k = 0; k < sims; k++) {
+      let v = start; paths[k * (years + 1)] = v;
+      for (let t = 1; t <= years; t++) {
+        const r = Math.exp(m + s * shocks[k * years + t - 1]) - 1;
+        const contrib = monthly * 12 * Math.pow(1 + g, t - 1);
+        v = v * (1 + r) + contrib;
+        const yr = YEAR + t;
+        state.goals.forEach((goal, gi) => {
+          if (goal.year !== yr) return;
+          const need = num(goal.amount) * Math.pow(1 + infl, t);
+          if (v >= need) goalHits[gi]++;
+          if (goal.withdraw) v = Math.max(0, v - need);
+        });
+        paths[k * (years + 1) + t] = v;
+      }
+    }
+    const pcts = [];
+    const col = new Float64Array(sims);
+    for (let t = 0; t <= years; t++) {
+      for (let k = 0; k < sims; k++) col[k] = paths[k * (years + 1) + t];
+      col.sort();
+      const deflate = state.realDollars ? Math.pow(1 + infl, t) : 1;
+      const q = p => col[Math.min(sims - 1, Math.floor(p * sims))] / deflate;
+      pcts.push({ year: YEAR + t, age: state.profile.age + t, p10: q(0.1), p50: q(0.5), p90: q(0.9) });
+    }
+    return { pcts, success: goalHits.map(h => h / sims), mu, sigma };
+  }
+
+  function requiredMonthly(gi, shocks, sims, years) {
+    const goal = state.goals[gi];
+    if (!goal || goal.year <= YEAR || goal.year > YEAR + years) return null;
+    let lo = 0, hi = Math.max(1000, state.profile.monthly * 4);
+    while (simulate(hi, shocks, sims, years).success[gi] < 0.75 && hi < 1e7) hi *= 2;
+    if (hi >= 1e7) return null;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2;
+      if (simulate(mid, shocks, sims, years).success[gi] >= 0.75) hi = mid; else lo = mid;
+    }
+    return hi;
+  }
+
+  // ---------- rendering: inputs ----------
+  function bindInputs() {
+    document.querySelectorAll('[data-bind]').forEach(el => {
+      const path = el.dataset.bind;
+      const v = getPath(state, path);
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+      el.oninput = el.onchange = () => {
+        const val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? num(el.value) : el.value);
+        setPath(state, path, val); update();
+      };
+    });
+  }
+
+  function renderRisk() {
+    const wrap = $('#riskQs'); wrap.innerHTML = '';
+    QUESTIONS.forEach((q, i) => {
+      const d = document.createElement('div'); d.className = 'q';
+      d.innerHTML = `<div>${esc(q.q)}</div><select aria-label="${esc(q.q)}">${q.a.map((a, j) => `<option value="${j}">${esc(a)}</option>`).join('')}</select>`;
+      const sel = d.querySelector('select'); sel.value = state.riskAnswers[i];
+      sel.onchange = () => { state.riskAnswers[i] = +sel.value; update(); };
+      wrap.appendChild(d);
+    });
+  }
+
+  function classOptions(sel) {
+    return CLASSES.map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+  }
+
+  function renderHoldings() {
+    const tb = $('#holdingsTable tbody'); tb.innerHTML = '';
+    state.holdings.forEach((h, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input data-f="name" value="${esc(h.name)}" aria-label="Holding name"></td>
+        <td style="width:90px"><input data-f="ticker" value="${esc(h.ticker)}" aria-label="Ticker"></td>
+        <td style="width:130px"><input data-f="account" value="${esc(h.account)}" aria-label="Account"></td>
+        <td style="width:190px"><select data-f="cls" aria-label="Asset class">${classOptions(h.cls)}</select></td>
+        <td class="num" style="width:140px"><input data-f="value" type="number" min="0" step="100" value="${num(h.value)}" style="text-align:right" aria-label="Market value"></td>
+        <td class="num pctcell" style="width:80px"></td>
+        <td style="width:40px"><button class="link" title="Remove" aria-label="Remove holding">✕</button></td>`;
+      tr.querySelectorAll('[data-f]').forEach(el => {
+        el.oninput = el.onchange = () => { h[el.dataset.f] = el.dataset.f === 'value' ? num(el.value) : el.value; update(false); };
+      });
+      tr.querySelector('button').onclick = () => { state.holdings.splice(i, 1); renderHoldings(); update(); };
+      tb.appendChild(tr);
+    });
+  }
+  function refreshHoldingPcts() {
+    const tot = totalValue();
+    document.querySelectorAll('#holdingsTable tbody tr').forEach((tr, i) => {
+      const h = state.holdings[i]; tr.querySelector('.pctcell').textContent = tot ? pct(num(h.value) / tot * 100) : '–';
+    });
+    $('#holdTotal').textContent = money(tot);
+  }
+
+  function renderTargets() {
+    const t = targets(), tb = $('#targetTable tbody'); tb.innerHTML = '';
+    CLASSES.forEach(c => {
+      const a = state.assumptions[c.id];
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${esc(c.name)}</td>
+        <td class="num" style="width:110px"><input type="number" step="0.1" value="${a.ret}" data-k="ret" style="text-align:right" aria-label="${esc(c.name)} expected return"></td>
+        <td class="num" style="width:110px"><input type="number" step="0.5" min="0" value="${a.vol}" data-k="vol" style="text-align:right" aria-label="${esc(c.name)} volatility"></td>
+        <td class="num" style="width:110px"><input type="number" step="1" min="0" max="100" value="${t[c.id] || 0}" data-k="tgt" style="text-align:right" aria-label="${esc(c.name)} target"></td>`;
+      tr.querySelectorAll('input').forEach(el => {
+        el.oninput = () => {
+          if (el.dataset.k === 'tgt') { if (!state.targets) state.targets = { ...suggestedTargets() }; state.targets[c.id] = num(el.value); }
+          else a[el.dataset.k] = num(el.value);
+          update(false);
+        };
+      });
+      tb.appendChild(tr);
+    });
+  }
+  function refreshTargetMeta() {
+    const t = targets(), sum = CLASSES.reduce((a, c) => a + (t[c.id] || 0), 0);
+    const el = $('#targetTotal'); el.textContent = `${sum}%`; el.className = 'num ' + (Math.abs(sum - 100) < 0.01 ? 'ok' : 'bad');
+    $('#targetMode').textContent = state.targets ? 'Custom targets (edited by you)' : `Suggested for your ${LEVELS[riskLevel()].name.toLowerCase()} risk profile`;
+    if (!state.targets) { // keep inputs in sync with suggestion
+      document.querySelectorAll('#targetTable tbody tr').forEach((tr, i) => { tr.querySelector('[data-k=tgt]').value = t[CLASSES[i].id] || 0; });
+    }
+  }
+
+  // ---------- charts ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent?.appendChild(e); return e; };
+  function niceTicks(max, count = 5) {
+    if (max <= 0) return [0, 1];
+    const raw = max / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => raw <= s);
+    const ticks = []; for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(v);
+    if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
+    return ticks;
+  }
+  function tooltip(container) {
+    let tip = container.querySelector('.tooltip');
+    if (!tip) { tip = document.createElement('div'); tip.className = 'tooltip'; container.appendChild(tip); }
+    return {
+      show(rows, title, x, y) {
+        tip.textContent = '';
+        const h = document.createElement('div'); h.style.color = 'var(--text-secondary)'; h.style.marginBottom = '4px'; h.textContent = title; tip.appendChild(h);
+        rows.forEach(r => {
+          const row = document.createElement('div'); row.className = 'row';
+          if (r.color) { const k = document.createElement('span'); k.className = 'key'; k.style.background = r.color; row.appendChild(k); }
+          const s = document.createElement('strong'); s.textContent = r.value; row.appendChild(s);
+          const l = document.createElement('span'); l.style.color = 'var(--text-secondary)'; l.textContent = r.label; row.appendChild(l);
+          tip.appendChild(row);
+        });
+        tip.style.display = 'block';
+        const cw = container.clientWidth, tw = tip.offsetWidth;
+        tip.style.left = Math.min(Math.max(0, x + 12), cw - tw) + 'px';
+        tip.style.top = Math.max(0, y - tip.offsetHeight - 8) + 'px';
+      },
+      hide() { tip.style.display = 'none'; },
+    };
+  }
+
+  function renderAllocChart() {
+    const box = $('#allocChart'); box.querySelectorAll('svg').forEach(s => s.remove());
+    const cur = currentByClass(), tot = totalValue() || 1, t = targets();
+    const rows = CLASSES.filter(c => (cur[c.id] || 0) > 0 || (t[c.id] || 0) > 0);
+    const W = box.clientWidth || 500, labelW = 150, right = 48, rowH = 40, barH = 12;
+    const H = rows.length * rowH + 24;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Current versus target allocation by asset class' });
+    box.prepend(svg);
+    const maxPct = Math.max(10, ...rows.map(c => Math.max(cur[c.id] / tot * 100, t[c.id] || 0)));
+    const xMax = niceTicks(maxPct, 4).at(-1);
+    const x = v => labelW + (v / xMax) * (W - labelW - right);
+    niceTicks(maxPct, 4).forEach(v => {
+      el('line', { x1: x(v), x2: x(v), y1: 0, y2: H - 20, stroke: 'var(--grid)' }, svg);
+      el('text', { x: x(v), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = `${v}%`;
+    });
+    el('line', { x1: x(0), x2: x(0), y1: 0, y2: H - 20, stroke: 'var(--axis)' }, svg);
+    const tip = tooltip(box);
+    rows.forEach((c, i) => {
+      const y0 = i * rowH + 6, cp = cur[c.id] / tot * 100, tp = t[c.id] || 0;
+      el('text', { x: labelW - 10, y: y0 + barH + 2, 'text-anchor': 'end', class: 'ink' }, svg).textContent = c.name;
+      [[cp, 'var(--series-1)', 'Current', y0], [tp, 'var(--series-2)', 'Target', y0 + barH + 2]].forEach(([v, color, lbl, y]) => {
+        const w = Math.max(0, x(v) - x(0));
+        if (w > 0) el('path', { d: roundedBar(x(0), y, w, barH, 4), fill: color }, svg);
+        el('text', { x: x(v) + 4, y: y + barH - 2, class: 'ink' }, svg).textContent = pct(v, 0);
+      });
+      const hit = el('rect', { x: 0, y: i * rowH, width: W, height: rowH, fill: 'transparent', tabindex: 0 }, svg);
+      const show = (ev) => {
+        const r = box.getBoundingClientRect();
+        const px = ev && ev.clientX ? ev.clientX - r.left : x(Math.max(cp, tp));
+        tip.show([
+          { color: 'var(--series-1)', value: `${pct(cp)} · ${money(cur[c.id])}`, label: 'Current' },
+          { color: 'var(--series-2)', value: `${pct(tp)} · ${money(tp / 100 * totalValue())}`, label: 'Target' },
+          { value: `${cp - tp >= 0 ? '+' : ''}${(cp - tp).toFixed(1)} pts`, label: 'Drift' },
+        ], c.name, px, i * rowH);
+      };
+      hit.addEventListener('pointermove', show); hit.addEventListener('focus', () => show());
+      hit.addEventListener('pointerleave', tip.hide); hit.addEventListener('blur', tip.hide);
+    });
+  }
+  function roundedBar(x, y, w, h, r) {
+    r = Math.min(r, w, h / 2);
+    return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+  }
+
+  function renderProjChart(pcts) {
+    const box = $('#projChart'); box.querySelectorAll('svg').forEach(s => s.remove());
+    const W = box.clientWidth || 800, H = 320, m = { l: 70, r: 16, t: 20, b: 30 };
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Projected portfolio value over time' });
+    box.prepend(svg);
+    const n = pcts.length - 1, yMax = niceTicks(Math.max(...pcts.map(p => p.p90)), 5);
+    const top = yMax.at(-1);
+    const x = i => m.l + (i / n) * (W - m.l - m.r), y = v => m.t + (1 - v / top) * (H - m.t - m.b);
+    yMax.forEach(v => {
+      el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg);
+      el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = money(v, true);
+    });
+    const step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - m.l) / 70))));
+    for (let i = 0; i <= n; i += step) el('text', { x: x(i), y: H - 10, 'text-anchor': 'middle' }, svg).textContent = pcts[i].year;
+    const area = pcts.map((p, i) => `${x(i)},${y(p.p90)}`).join(' L') + ' L' + pcts.map((p, i) => `${x(i)},${y(p.p10)}`).reverse().join(' L');
+    el('path', { d: `M${area} Z`, fill: 'var(--band)' }, svg);
+    // goal markers
+    state.goals.forEach(g => {
+      const i = g.year - YEAR; if (i < 1 || i > n) return;
+      el('line', { x1: x(i), x2: x(i), y1: m.t, y2: H - m.b, stroke: 'var(--text-secondary)', 'stroke-dasharray': '3 3' }, svg);
+      const nearEnd = x(i) > W - 120;
+      el('text', { x: x(i) + (nearEnd ? -4 : 4), y: m.t + 2, 'text-anchor': nearEnd ? 'end' : 'start', class: 'ink' }, svg).textContent = g.name;
+    });
+    el('path', { d: 'M' + pcts.map((p, i) => `${x(i)},${y(p.p50)}`).join(' L'), fill: 'none', stroke: 'var(--series-1)', 'stroke-width': 2 }, svg);
+    const last = pcts[n];
+    el('text', { x: W - m.r, y: y(last.p50) - 8, 'text-anchor': 'end', class: 'ink' }, svg).textContent = money(last.p50, true);
+
+    const cross = el('line', { y1: m.t, y2: H - m.b, stroke: 'var(--axis)', visibility: 'hidden' }, svg);
+    const dot = el('circle', { r: 4, fill: 'var(--series-1)', stroke: 'var(--surface-1)', 'stroke-width': 2, visibility: 'hidden' }, svg);
+    const hit = el('rect', { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: 'transparent', tabindex: 0 }, svg);
+    const tip = tooltip(box);
+    let focusI = 0;
+    const showAt = i => {
+      i = Math.max(0, Math.min(n, i)); focusI = i; const p = pcts[i];
+      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(p.p50)); dot.setAttribute('visibility', 'visible');
+      tip.show([
+        { value: money(p.p90), label: '90th percentile (good markets)' },
+        { color: 'var(--series-1)', value: money(p.p50), label: 'Median' },
+        { value: money(p.p10), label: '10th percentile (poor markets)' },
+      ], `${p.year} · age ${p.age}`, x(i), y(p.p90));
+    };
+    hit.addEventListener('pointermove', ev => { const r = svg.getBoundingClientRect(); showAt(Math.round(((ev.clientX - r.left) * (W / r.width) - m.l) / (W - m.l - m.r) * n)); });
+    hit.addEventListener('focus', () => showAt(focusI));
+    hit.addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') showAt(focusI + 1); if (ev.key === 'ArrowLeft') showAt(focusI - 1); });
+    const hide = () => { tip.hide(); cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
+    hit.addEventListener('pointerleave', hide); hit.addEventListener('blur', hide);
+
+    // table view
+    $('#projTableWrap').innerHTML = `<table><thead><tr><th>Year</th><th>Age</th><th class="num">10th pct</th><th class="num">Median</th><th class="num">90th pct</th></tr></thead><tbody>${
+      pcts.map(p => `<tr><td>${p.year}</td><td>${p.age}</td><td class="num">${money(p.p10)}</td><td class="num">${money(p.p50)}</td><td class="num">${money(p.p90)}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  // ---------- rebalancing ----------
+  function renderRebalance() {
+    const cur = currentByClass(), tot = totalValue(), t = targets(), band = state.driftBand;
+    const C = state.profile.monthly * state.contribMonths, T2 = tot + C;
+    const deficits = Object.fromEntries(CLASSES.map(c => [c.id, Math.max(0, (t[c.id] || 0) / 100 * T2 - cur[c.id])]));
+    const defSum = Object.values(deficits).reduce((a, b) => a + b, 0);
+    const alloc = {};
+    CLASSES.forEach(c => {
+      alloc[c.id] = defSum > C ? deficits[c.id] / defSum * C : deficits[c.id] + (C - defSum) * (t[c.id] || 0) / 100;
+    });
+    let outOfBand = 0;
+    $('#rebalTable tbody').innerHTML = CLASSES.filter(c => cur[c.id] > 0 || (t[c.id] || 0) > 0).map(c => {
+      const cp = tot ? cur[c.id] / tot * 100 : 0, tp = t[c.id] || 0, drift = cp - tp;
+      const trade = tp / 100 * tot - cur[c.id];
+      const out = Math.abs(drift) > band; if (out) outOfBand++;
+      const status = out ? `<span class="bad">${drift > 0 ? '▲ Overweight' : '▼ Underweight'}</span>` : `<span class="ok">✓ Within band</span>`;
+      const tradeTxt = Math.abs(trade) < 1 ? '–' : `${trade > 0 ? 'Buy' : 'Sell'} ${money(Math.abs(trade))}`;
+      return `<tr><td>${esc(c.name)}</td><td class="num">${money(cur[c.id])}</td><td class="num">${pct(cp)}</td><td class="num">${pct(tp, 0)}</td>
+        <td class="num">${drift >= 0 ? '+' : ''}${drift.toFixed(1)} pts</td><td>${status}</td><td class="num">${tradeTxt}</td><td class="num">${alloc[c.id] >= 1 ? money(alloc[c.id]) : '–'}</td></tr>`;
+    }).join('');
+    $('#rebalSummary').innerHTML = tot === 0 ? 'Add holdings to see rebalancing guidance.' : outOfBand
+      ? `<span class="warn">⚠ ${outOfBand} asset class${outOfBand > 1 ? 'es are' : ' is'} outside your ±${band}-point band.</span> Rebalance by directing new money first; sell only if drift persists.`
+      : `<span class="ok">✓ All asset classes are within your ±${band}-point band.</span> No trades needed — keep contributing per the “new money” column.`;
+    return { outOfBand, alloc, C };
+  }
+
+  // ---------- goals ----------
+  function renderGoals() {
+    const tb = $('#goalsTable tbody'); tb.innerHTML = '';
+    state.goals.forEach((g, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><input data-f="name" value="${esc(g.name)}" aria-label="Goal name"></td>
+        <td class="num" style="width:160px"><input data-f="amount" type="number" min="0" step="1000" value="${num(g.amount)}" style="text-align:right" aria-label="Goal amount"></td>
+        <td class="num" style="width:110px"><input data-f="year" type="number" min="${YEAR + 1}" max="${YEAR + 70}" value="${g.year}" style="text-align:right" aria-label="Target year"></td>
+        <td style="width:80px"><input data-f="withdraw" type="checkbox" ${g.withdraw ? 'checked' : ''} aria-label="Withdraw at target year"></td>
+        <td class="num succ" style="width:140px"></td><td class="num req" style="width:170px"></td>
+        <td style="width:40px"><button class="link" aria-label="Remove goal">✕</button></td>`;
+      tr.querySelectorAll('[data-f]').forEach(inp => {
+        inp.onchange = () => {
+          const f = inp.dataset.f;
+          g[f] = f === 'withdraw' ? inp.checked : (f === 'name' ? inp.value : num(inp.value));
+          if (f === 'year') g.year = Math.round(Math.min(YEAR + 70, Math.max(YEAR + 1, g.year)));
+          update();
+        };
+      });
+      tr.querySelector('button').onclick = () => { state.goals.splice(i, 1); renderGoals(); update(); };
+      tb.appendChild(tr);
+    });
+  }
+
+  // ---------- written plan ----------
+  function renderPlan(sim, reb, req) {
+    const p = state.profile, t = targets(), lvl = LEVELS[riskLevel()], tot = totalValue();
+    const eq = (t.us || 0) + (t.intl || 0), cur = currentByClass();
+    const checks = [];
+    checks.push(p.emergencyMonths >= 3 ? `<li class="ok">✓ Emergency fund: ${p.emergencyMonths} months (target 3–6) — in place.</li>` : `<li class="bad">✗ Emergency fund: ${p.emergencyMonths} months — build to 3–6 months of expenses in cash before investing more.</li>`);
+    checks.push(p.highDebt === 'yes' ? `<li class="bad">✗ Pay down high-interest debt first — it is a guaranteed return above expected market returns.</li>` : `<li class="ok">✓ No high-interest debt.</li>`);
+    const isFund = h => /etf|fund|index|market|trust|portfolio/i.test(h.name);
+    const singleStock = state.holdings.filter(h => (h.cls === 'us' || h.cls === 'intl') && !isFund(h));
+    const biggest = [...state.holdings].sort((a, b) => num(b.value) - num(a.value))[0];
+    if (tot && biggest && !isFund(biggest) && num(biggest.value) / tot > 0.25)
+      checks.push(`<li class="warn">⚠ Concentration: “${esc(biggest.name)}” is ${pct(num(biggest.value) / tot * 100, 0)} of the portfolio — if it is not a diversified fund, consider trimming.</li>`);
+    if (tot && singleStock.length) {
+      const s = singleStock.reduce((a, h) => a + num(h.value), 0) / tot * 100;
+      if (s > 10) checks.push(`<li class="warn">⚠ Individual stocks are ${pct(s, 0)} of the portfolio — consider capping single-company exposure at 5–10%.</li>`);
+    }
+    const goalsLi = state.goals.map((g, i) => {
+      const sp = sim.success[i] * 100;
+      const cls = sp >= 75 ? 'ok' : sp >= 50 ? 'warn' : 'bad';
+      return `<li><strong>${esc(g.name)}</strong>: ${money(num(g.amount))} (today’s money) by ${g.year}${g.withdraw ? ', withdrawn' : ''} — <span class="${cls}">${sp.toFixed(0)}% chance</span> at ${money(p.monthly)}/month${req[i] == null ? '' : req[i] < 1 ? '; already on track without further contributions' : `; ~${money(req[i])}/month for 75% confidence`}.</li>`;
+    }).join('');
+    $('#planText').innerHTML = `
+      <p><strong>Prepared ${new Date().toLocaleDateString()}</strong> · Portfolio value ${money(tot)} · Age ${p.age}, retiring at ${p.retireAge} (${Math.max(0, p.retireAge - p.age)} years)</p>
+      <h3>1. Before investing</h3><ul>${checks.join('')}</ul>
+      <h3>2. Objectives</h3><ul>${goalsLi || '<li>No goals entered yet.</li>'}</ul>
+      <h3>3. Risk profile</h3>
+      <p>${esc(lvl.name)} investor. Target mix ${eq}% stocks / ${100 - eq}% bonds, cash &amp; other. Expected long-run return ≈ ${pct(sim.mu * 100)} a year, with typical yearly swings of ±${pct(sim.sigma * 100, 0)}. In a bad year (about 1 in 20) the portfolio could fall roughly ${pct(Math.max(0, (1.65 * sim.sigma - sim.mu) * 100), 0)} — about ${money(Math.max(0, (1.65 * sim.sigma - sim.mu)) * tot)} today. Stay the course through declines of that size.</p>
+      <h3>4. Target asset allocation</h3>
+      <ul>${CLASSES.filter(c => (t[c.id] || 0) > 0).map(c => `<li>${esc(c.name)}: <strong>${t[c.id]}%</strong> (now ${tot ? pct(cur[c.id] / tot * 100, 0) : '–'})</li>`).join('')}</ul>
+      <h3>5. Contributions</h3>
+      <p>Invest ${money(p.monthly)} every month by automatic transfer, increasing ${p.contribGrowth}% a year. Use tax-advantaged accounts first (employer match, then retirement accounts), then a taxable brokerage account. Favour low-cost, broadly diversified index funds/ETFs.</p>
+      <h3>6. Rebalancing rule</h3>
+      <p>Check allocation quarterly. Direct new contributions to underweight asset classes. If any class drifts more than ±${state.driftBand} percentage points from target, rebalance back to target — preferably inside tax-advantaged accounts to avoid realising gains. ${reb.outOfBand ? `<span class="warn">Currently ${reb.outOfBand} class(es) are out of band.</span>` : '<span class="ok">Currently within band.</span>'}</p>
+      <h3>7. Review</h3>
+      <p>Review this plan once a year and after major life events (new job, marriage, child, home purchase, inheritance). Re-take the risk questions; reduce stock exposure gradually as each goal comes within 5–10 years.</p>`;
+  }
+
+  // ---------- main update ----------
+  let timer = null;
+  function update(full = true) {
+    save();
+    refreshHoldingPcts();
+    refreshTargetMeta();
+    const lvl = riskLevel();
+    $('#riskResult').textContent = LEVELS[lvl].name;
+    const sug = suggestedTargets();
+    $('#riskEquity').textContent = `→ suggested ${sug.us + sug.intl}% stocks`;
+    const tot = totalValue(), cur = currentByClass();
+    const curEq = tot ? (cur.us + cur.intl) / tot * 100 : 0, t = targets();
+    $('#allocSub').textContent = tot ? `You hold ${pct(curEq, 0)} in stocks vs a ${(t.us || 0) + (t.intl || 0)}% target.` : 'Add holdings to compare.';
+    renderAllocChart();
+    const reb = renderRebalance();
+    clearTimeout(timer);
+    timer = setTimeout(() => runProjection(reb), full ? 0 : 150);
+  }
+  function runProjection(reb) {
+    const years = horizonYears(), sims = 1000;
+    const shocks = makeShocks(sims, years);
+    const sim = simulate(state.profile.monthly, shocks, sims, years);
+    const fewer = shocks.subarray(0, 400 * years);
+    const req = state.goals.map((_, i) => requiredMonthly(i, fewer, 400, years));
+    renderProjChart(sim.pcts);
+    document.querySelectorAll('#goalsTable tbody tr').forEach((tr, i) => {
+      const sp = sim.success[i] * 100;
+      const cls = sp >= 75 ? 'ok' : sp >= 50 ? 'warn' : 'bad', icon = sp >= 75 ? '✓' : sp >= 50 ? '⚠' : '✗';
+      tr.querySelector('.succ').innerHTML = `<span class="${cls}">${icon} ${sp.toFixed(0)}%</span>`;
+      tr.querySelector('.req').textContent = req[i] == null ? '–' : req[i] < 1 ? 'On track' : money(req[i]);
+    });
+    const retireI = Math.min(years, Math.max(0, state.profile.retireAge - state.profile.age));
+    const at = sim.pcts[retireI];
+    const label = state.realDollars ? ' (today’s money)' : '';
+    $('#projStats').innerHTML = [
+      [money(totalValue()), 'Portfolio today'],
+      [pct(sim.mu * 100), 'Expected return / yr (target mix)'],
+      [`±${pct(sim.sigma * 100, 0)}`, 'Typical yearly swing'],
+      [money(at.p50, true), `Median at age ${at.age}${label}`],
+      [`${money(at.p10, true)} – ${money(at.p90, true)}`, `10th–90th pct at age ${at.age}`],
+    ].map(([v, k]) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
+    renderPlan(sim, reb, req);
+  }
+
+  // ---------- toolbar ----------
+  function rerenderAll() { bindInputs(); renderRisk(); renderHoldings(); renderTargets(); renderGoals(); update(); }
+  $('#btnAddHolding').onclick = () => { state.holdings.push({ name: '', ticker: '', account: '', cls: 'us', value: 0 }); renderHoldings(); update(); };
+  $('#btnAddGoal').onclick = () => { state.goals.push({ name: 'New goal', amount: 50000, year: YEAR + 10, withdraw: true }); renderGoals(); update(); };
+  $('#btnSuggest').onclick = () => { state.targets = null; renderTargets(); update(); };
+  $('#btnReset').onclick = () => { if (confirm('Replace everything with the example plan?')) { state = example(); rerenderAll(); } };
+  $('#btnClear').onclick = () => { if (confirm('Remove all holdings?')) { state.holdings = []; renderHoldings(); update(); } };
+  $('#btnPrint').onclick = () => window.print();
+  $('#btnExport').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+    a.download = `investment-plan-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  };
+  $('#btnImport').onclick = () => $('#fileImport').click();
+  $('#fileImport').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { state = Object.assign(example(), JSON.parse(await f.text())); rerenderAll(); } catch { alert('Could not read that file.'); }
+  };
+  $('#toggleProjTable').onclick = () => {
+    const w = $('#projTableWrap'); w.classList.toggle('hide');
+    $('#toggleProjTable').textContent = w.classList.contains('hide') ? 'Show table' : 'Hide table';
+  };
+  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(update, 150); });
+
+  rerenderAll();
+})();
+</script>
+</body>
+</html>
